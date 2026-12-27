@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MAFUZ AI</title>
+<style>
+body {
+  background: #111;
+  color: white;
+  font-family: sans-serif;
+  text-align: center;
+}
+#chat {
+  padding: 15px;
+}
+input {
+  padding: 12px;
+  width: 65%;
+}
+button {
+  padding: 12px;
+  background: green;
+  color: white;
+}
+</style>
+</head>
+<body>
+
+<h2>MAFUZ AI 🤖</h2>
+<div id="chat"></div>
+
+<input id="msg" placeholder="কিছু লিখুন...">
+<button onclick="sendMsg()">Send</button>
+
+<script>
+function sendMsg() {
+  const input = document.getElementById("msg");
+  const chat = document.getElementById("chat");
+  const text = input.value.trim();
+
+  if (!text) return;
+
+  const user = document.createElement("p");
+  user.textContent = "তুমি: " + text;
+  chat.appendChild(user);
+
+  const answer = document.createElement("p");
+  answer.textContent = "MAFUZ AI: তোমার কথা বুঝেছি!";
+  chat.appendChild(answer);
+
+  input.value = "";
+}
+</script>
+
+</body>
+</html>
+

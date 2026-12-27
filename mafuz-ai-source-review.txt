@@ -1,0 +1,903 @@
+========== index.js ==========
+const express = require("express");
+const app = express();
+
+app.use(express.json());
+
+function getAnswer(message) {
+  const q = message.toLowerCase();
+
+  if (q.includes("সালাম") || q.includes("আসসালামু")) {
+    return "ওয়ালাইকুম আসসালাম! ❤️ আমি MAFUZ AI। কীভাবে সাহায্য করতে পারি?";
+  }
+
+  if (q.includes("তোমার নাম")) {
+    return "আমার নাম MAFUZ AI। আমি তোমার বাংলা AI Assistant!";
+  }
+
+  if (q.includes("কেমন আছ")) {
+    return "আমি ভালো আছি! তুমি কেমন আছো?";
+  }
+
+  if (q.includes("তোমাকে কে বানিয়েছে") || q.includes("তোমার নির্মাতা")) {
+    return "আমাকে MAFUZ AI প্রজেক্ট হিসেবে তৈরি করা হচ্ছে!";
+  }
+
+  if (q.includes("সময়") || q.includes("কয়টা বাজে")) {
+    return "এখন সময়: " + new Date().toLocaleTimeString("bn-BD");
+  }
+
+  if (q.includes("তারিখ")) {
+    return "আজকের তারিখ: " + new Date().toLocaleDateString("bn-BD");
+  }
+
+  if (q.includes("ধন্যবাদ")) {
+    return "তোমাকে স্বাগতম! 😊";
+  }
+
+  if (q.includes("বিদায়")) {
+    return "আবার কথা হবে! MAFUZ AI ব্যবহার করার জন্য ধন্যবাদ।";
+  }
+
+  return "তোমার প্রশ্নটি বুঝেছি। আমি MAFUZ AI-এর প্রাথমিক সংস্করণ। এই প্রশ্নের উত্তর আমার নিয়মভিত্তিক জ্ঞানে এখনো নেই।";
+}
+
+
+/* MAFUZ_NIRA_SECRET_V1 */
+require("./nira-secret-mode")(app);
+
+app.use((req, res, next) => {
+
+    if (req.path !== "/" || req.method !== "GET") {
+        return next();
+    }
+
+    const originalSend = res.send;
+
+    res.send = function (body) {
+
+        if (
+            typeof body === "string" &&
+            /<\/body>/i.test(body)
+        ) {
+            body = body.replace(
+                /<\/body>/i,
+                '<script src="/nira-secret-client.js"></script></body>'
+            );
+        }
+
+        return originalSend.call(this, body);
+    };
+
+    next();
+});
+
+app.get("/", (req, res) => {
+res.send(`
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAFUZ AI</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #10172a;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+h1 {
+  color: #00eaff;
+  text-align: center;
+  margin-top: 25px;
+}
+
+.sub {
+  text-align: center;
+  color: #ccc;
+}
+
+#chat {
+  height: 60vh;
+  min-height: 300px;
+  overflow-y: auto;
+  border: 2px solid #00dfff;
+  border-radius: 15px;
+  padding: 15px;
+  margin-top: 25px;
+  background: #151d32;
+}
+
+.msg {
+  padding: 12px;
+  margin: 10px 0;
+  border-radius: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.user {
+  background: #075985;
+  text-align: right;
+}
+
+.bot {
+  background: #26334d;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  font-size: 16px;
+}
+
+button {
+  padding: 14px 18px;
+  border: none;
+  border-radius: 10px;
+  background: #00c8ff;
+  font-size: 16px;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>🤖 MAFUZ AI</h1>
+<p class="sub">Your Personal Assistant</p>
+
+<div id="chat">
+  <div class="msg bot">
+    MAFUZ AI: আসসালামু আলাইকুম! ❤️
+    আমাকে কিছু জিজ্ঞেস করো।
+  </div>
+</div>
+
+<div class="controls">
+  <input id="msg" placeholder="কিছু লিখুন...">
+  <button id="send" onclick="sendMsg()">Send</button>
+</div>
+
+<script>
+async function sendMsg() {
+  const input = document.getElementById("msg");
+  const chat = document.getElementById("chat");
+  const btn = document.getElementById("send");
+  const text = input.value.trim();
+
+  if (!text || btn.disabled) return;
+
+  const user = document.createElement("div");
+  user.className = "msg user";
+  user.textContent = "তুমি: " + text;
+  chat.appendChild(user);
+
+  input.value = "";
+  btn.disabled = true;
+
+  const answer = document.createElement("div");
+  answer.className = "msg bot";
+  answer.textContent = "MAFUZ AI: উত্তর তৈরি হচ্ছে...";
+  chat.appendChild(answer);
+
+  chat.scrollTop = chat.scrollHeight;
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message: text})
+    });
+
+    const data = await response.json();
+    answer.textContent = "MAFUZ AI: " + data.answer;
+
+  } catch (error) {
+    answer.textContent = "MAFUZ AI: সংযোগে সমস্যা হয়েছে।";
+  }
+
+  btn.disabled = false;
+  input.focus();
+  chat.scrollTop = chat.scrollHeight;
+}
+
+document.getElementById("msg").addEventListener("keydown", e => {
+  if (e.key === "Enter") sendMsg();
+});
+</script>
+
+</body>
+</html>
+`);
+});
+
+/* MAFUZ_NIRA_EXTENSION_V1 */
+require("./nira-extension")(app);
+
+app.post("/chat", (req, res) => {
+  const message = req.body.message;
+
+  if (typeof message !== "string" || !message.trim()) {
+    return res.status(400).json({answer: "কিছু লিখে পাঠাও।"});
+  }
+
+  res.json({answer: getAnswer(message)});
+});
+
+app.listen(3000, () => {
+  console.log("MAFUZ AI Started!");
+  console.log("Open http://localhost:3000");
+});
+
+========== nira-secret-mode.js ==========
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+const sessions = new Map();
+
+function verifyPassword(password) {
+    try {
+        const file = path.join(
+            process.env.HOME,
+            ".nira-secret.json"
+        );
+
+        const data = JSON.parse(
+            fs.readFileSync(file, "utf8")
+        );
+
+        const actual = crypto.scryptSync(
+            password,
+            data.salt,
+            64
+        );
+
+        const expected = Buffer.from(
+            data.hash,
+            "hex"
+        );
+
+        return expected.length === actual.length &&
+            crypto.timingSafeEqual(expected, actual);
+
+    } catch {
+        return false;
+    }
+}
+
+function cleanSessions() {
+    const now = Date.now();
+
+    for (const [token, expiry] of sessions) {
+        if (expiry < now) {
+            sessions.delete(token);
+        }
+    }
+}
+
+function freeFireAnswer(message) {
+    const q = message.toLowerCase();
+
+    if (/sensi|sens|সেন্সি|সেনসিটিভিটি/.test(q)) {
+        return `🔥 NIRA FREE FIRE SENSITIVITY
+
+শুরুর পরীক্ষামূলক সেটিংস:
+
+• General: 95–100
+• Red Dot: 85–95
+• 2X Scope: 75–90
+• 4X Scope: 65–85
+• Sniper Scope: 45–65
+• Free Look: 70–90
+
+তোমার ফোনের FPS, স্ক্রিন ও টাচ অনুযায়ী 5 করে পরিবর্তন করে Training Ground-এ পরীক্ষা করো। এগুলো নিশ্চিত সেরা সেটিংস নয়।`;
+    }
+
+    if (/dpi/.test(q)) {
+        return `🔥 DPI GUIDE
+
+• আগে ফোনের ডিফল্ট DPI পরীক্ষা করো।
+• Sensitivity সামান্য করে পরিবর্তন করো।
+• Developer Options-এর smallest width পরিবর্তন করলে পুরো ফোনের UI বদলে যেতে পারে।
+• আসল DPI বা touch response ফোনভেদে আলাদা।
+• Training Ground-এ পরীক্ষা না করে কোনো সেটিংসকে ম্যাজিক DPI মনে করবে না।`;
+    }
+
+    if (/hud|হাড/.test(q)) {
+        return `🔥 CUSTOM HUD
+
+• Fire button এমন জায়গায় রাখো যেখানে drag করা সহজ।
+• Jump ও crouch কাছাকাছি রাখো।
+• Gloo Wall দ্রুত চাপা যায় এমন জায়গায় রাখো।
+• তিন বা চার আঙুলে খেললে আলাদা layout পরীক্ষা করো।
+• নিজের হাত ও স্ক্রিনের আকার অনুযায়ী HUD বানাও।`;
+    }
+
+    if (/headshot|হেডশট/.test(q)) {
+        return `🔥 HEADSHOT PRACTICE
+
+1. Training Ground-এ যাও।
+2. Crosshair মাথার উচ্চতায় রাখো।
+3. ছোট drag practice করো।
+4. একেকটি sensitivity আলাদাভাবে পরীক্ষা করো।
+5. চলন্ত অবস্থায় aim practice করো।
+6. প্রতিদিন 10–15 মিনিট অনুশীলন করো।
+
+কোনো সেটিংস 100% headshot নিশ্চিত করে না।`;
+    }
+
+    if (/gloo|গ্লু/.test(q)) {
+        return `🔥 GLOO WALL PRACTICE
+
+• দ্রুত cover নেওয়ার অভ্যাস করো।
+• Open area-তে অযথা দাঁড়িয়ে থেকো না।
+• Custom HUD-এ Gloo Wall সহজে পাওয়া যায় এমন জায়গায় রাখো।
+• Training Ground-এ movement ও wall placement অনুশীলন করো।`;
+    }
+
+    if (/rank|র‍্যাংক|রেংক/.test(q)) {
+        return `🔥 RANK PUSH GUIDE
+
+• নিরাপদ landing বেছে নাও।
+• Squad-এর সঙ্গে যোগাযোগ রাখো।
+• পর্যাপ্ত cover ও healing items রাখো।
+• অপ্রয়োজনীয় fight এড়িয়ে চলো।
+• শেষ zone-এর অবস্থান লক্ষ্য করো।
+• নিজের দলের শক্তি অনুযায়ী push করো।`;
+    }
+
+    if (/hack|script|panel|injector|অটো হেড|অটো হেডশট/.test(q)) {
+        return `⚠️ অননুমোদিত হ্যাক, ইনজেক্টর বা অটো-হেডশটের বদলে বৈধ sensitivity, HUD এবং aim practice ব্যবহার করো। এতে অ্যাকাউন্ট নিষিদ্ধ হওয়ার ঝুঁকি এড়ানো যায়।`;
+    }
+
+    return `🔥 NIRA — FREE FIRE SECRET MODE
+
+আমি MAFUZ AI-এর বিশেষ Free Fire সহকারী NIRA।
+
+আমি সাহায্য করতে পারি:
+
+• Sensitivity
+• DPI
+• Custom HUD
+• Headshot practice
+• Weapon selection
+• Character skills
+• Pet skills
+• Gloo Wall
+• Rank push
+• Free Fire MAX
+• Gameplay strategy
+
+তোমার প্রশ্নটি একটু নির্দিষ্ট করে লিখো। সর্বশেষ গেম আপডেটের তথ্য যাচাই ছাড়া নিশ্চিত বলে দাবি করব না।
+
+Created by MAFUZ.`;
+}
+
+module.exports = function installNiraSecret(app) {
+
+    app.post("/nira-secret/unlock", (req, res) => {
+
+        cleanSessions();
+
+        const password = req.body?.password;
+
+        if (
+            typeof password !== "string" ||
+            !verifyPassword(password)
+        ) {
+            return res.status(401).json({
+                success: false,
+                message: "ভুল পাসওয়ার্ড!"
+            });
+        }
+
+        const token = crypto.randomBytes(32)
+            .toString("hex");
+
+        sessions.set(
+            token,
+            Date.now() + 2 * 60 * 60 * 1000
+        );
+
+        res.json({
+            success: true,
+            token,
+            message: "Welcome to Free Fire Chat!"
+        });
+    });
+
+    app.post("/nira-secret/chat", (req, res) => {
+
+        cleanSessions();
+
+        const token = req.body?.token;
+        const message = req.body?.message;
+
+        if (!sessions.has(token)) {
+            return res.status(401).json({
+                success: false,
+                message: "Secret mode locked."
+            });
+        }
+
+        if (
+            typeof message !== "string" ||
+            !message.trim()
+        ) {
+            return res.status(400).json({
+                message: "কিছু লিখে পাঠাও।"
+            });
+        }
+
+        res.json({
+            success: true,
+            message: freeFireAnswer(message)
+        });
+    });
+
+    app.post("/nira-secret/lock", (req, res) => {
+        sessions.delete(req.body?.token);
+        res.json({success: true});
+    });
+
+    app.get("/nira-secret-client.js", (req, res) => {
+        res.sendFile(
+            path.join(__dirname, "nira-secret-client.js")
+        );
+    });
+};
+
+========== nira-secret-client.js ==========
+(function () {
+
+    let token = sessionStorage.getItem(
+        "nira_secret_token"
+    );
+
+    const style = document.createElement("style");
+
+    style.textContent = `
+    body.nira-secret {
+        background:
+          radial-gradient(
+            circle at 50% 20%,
+            #650000 0%,
+            #230018 35%,
+            #080009 75%
+          ) !important;
+        color: white !important;
+        transition: background 1.2s ease;
+    }
+
+    #nira-dark-aura {
+        display: none;
+        position: fixed;
+        top: 12px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 9999;
+        text-align: center;
+        pointer-events: none;
+    }
+
+    body.nira-secret #nira-dark-aura {
+        display: block;
+    }
+
+    .nira-face {
+        width: 110px;
+        height: 110px;
+        margin: auto;
+        border-radius: 50%;
+        background:
+          radial-gradient(circle,
+            #410000,
+            #100014,
+            #000);
+        border: 2px solid #ff173f;
+        box-shadow:
+          0 0 20px #ff002b,
+          0 0 45px #8d00ff,
+          0 0 75px #6b001e;
+        position: relative;
+        animation: niraPulse 2s infinite;
+    }
+
+    .nira-eye {
+        position: absolute;
+        top: 40px;
+        width: 27px;
+        height: 11px;
+        background: #ff0022;
+        box-shadow:
+          0 0 12px red,
+          0 0 24px #ff0044;
+    }
+
+    .nira-eye.left {
+        left: 17px;
+        transform: rotate(15deg);
+        border-radius: 90% 15%;
+    }
+
+    .nira-eye.right {
+        right: 17px;
+        transform: rotate(-15deg);
+        border-radius: 15% 90%;
+    }
+
+    .nira-mouth {
+        position: absolute;
+        top: 72px;
+        left: 35px;
+        width: 40px;
+        height: 13px;
+        border-bottom: 3px solid #ff1744;
+        border-radius: 0 0 50% 50%;
+    }
+
+    .nira-secret-title {
+        color: #ff244d;
+        font-weight: bold;
+        font-size: 13px;
+        letter-spacing: 3px;
+        text-shadow: 0 0 12px red;
+        margin-top: 8px;
+    }
+
+    body.nira-secret input {
+        border-color: #ff1744 !important;
+        box-shadow: 0 0 12px #ff003355;
+    }
+
+    body.nira-secret button {
+        background: #9d002c !important;
+        color: white !important;
+    }
+
+    @keyframes niraPulse {
+        0%,100% {
+            box-shadow:
+              0 0 20px red,
+              0 0 40px purple;
+        }
+        50% {
+            box-shadow:
+              0 0 35px red,
+              0 0 75px #a000ff,
+              0 0 100px #720018;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .nira-face {
+            animation: none;
+        }
+    }
+    `;
+
+    document.head.appendChild(style);
+
+    const aura = document.createElement("div");
+
+    aura.id = "nira-dark-aura";
+
+    aura.innerHTML = `
+      <div class="nira-face">
+        <div class="nira-eye left"></div>
+        <div class="nira-eye right"></div>
+        <div class="nira-mouth"></div>
+      </div>
+      <div class="nira-secret-title">
+        NIRA DARK MODE
+      </div>
+    `;
+
+    document.body.appendChild(aura);
+
+    function darkMode() {
+        document.body.classList.add("nira-secret");
+    }
+
+    function normalMode() {
+        document.body.classList.remove("nira-secret");
+    }
+
+    function speak(text) {
+        if (!("speechSynthesis" in window)) return;
+
+        window.speechSynthesis.cancel();
+
+        const voice = new SpeechSynthesisUtterance(text);
+
+        voice.lang = "en-US";
+        voice.rate = 0.72;
+        voice.pitch = 0.45;
+        voice.volume = 1;
+
+        window.speechSynthesis.speak(voice);
+    }
+
+    function addMessage(text, mine) {
+
+        const input = getInput();
+
+        if (!input) {
+            alert(text);
+            return;
+        }
+
+        let container =
+            document.querySelector("#chat") ||
+            document.querySelector("#messages") ||
+            document.querySelector(".chat") ||
+            document.querySelector(".messages") ||
+            input.parentElement.parentElement;
+
+        const msg = document.createElement("div");
+
+        msg.textContent =
+            (mine ? "তুমি: " : "NIRA: ") + text;
+
+        msg.style.cssText = `
+            white-space: pre-wrap;
+            padding: 14px;
+            margin: 10px;
+            border-radius: 15px;
+            color: white;
+            background: ${
+                mine ? "#760025" : "#25002f"
+            };
+            border: 1px solid #a00055;
+            overflow-wrap: anywhere;
+        `;
+
+        container.appendChild(msg);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function getInput() {
+        return document.querySelector(
+            'input:not([type]),' +
+            'input[type="text"],textarea'
+        );
+    }
+
+    async function request(url, data) {
+
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        return {ok: response.ok, result};
+    }
+
+    async function processMessage() {
+
+        const input = getInput();
+
+        if (!input) return false;
+
+        const text = input.value.trim();
+
+        if (!text) return false;
+
+        if (text.toLowerCase() === "/lock") {
+
+            if (!token) return false;
+
+            await request("/nira-secret/lock", {
+                token
+            }).catch(() => {});
+
+            token = null;
+
+            sessionStorage.removeItem(
+                "nira_secret_token"
+            );
+
+            normalMode();
+
+            input.value = "";
+
+            addMessage("NIRA Secret Mode locked.", false);
+
+            return true;
+        }
+
+        if (text.startsWith("/") && text.length > 1) {
+
+            const password = text.slice(1);
+
+            input.value = "";
+
+            addMessage("🔒 ********", true);
+
+            try {
+                const {ok, result} = await request(
+                    "/nira-secret/unlock",
+                    {password}
+                );
+
+                if (ok && result.success) {
+
+                    token = result.token;
+
+                    sessionStorage.setItem(
+                        "nira_secret_token",
+                        token
+                    );
+
+                    darkMode();
+
+                    addMessage(
+                        "🔥 WELCOME TO FREE FIRE CHAT!\n\n" +
+                        "I AM DARK NIRA.\n" +
+                        "CREATED BY MAFUZ.\n\n" +
+                        "SECRET MODE ACTIVATED.",
+                        false
+                    );
+
+                    speak("Welcome to Free Fire Chat");
+
+                } else {
+
+                    addMessage(
+                        "🔒 ভুল পাসওয়ার্ড!",
+                        false
+                    );
+                }
+
+            } catch {
+                addMessage(
+                    "Server connection failed.",
+                    false
+                );
+            }
+
+            return true;
+        }
+
+        if (token) {
+
+            input.value = "";
+
+            addMessage(text, true);
+
+            try {
+
+                const {ok, result} = await request(
+                    "/nira-secret/chat",
+                    {token, message: text}
+                );
+
+                if (!ok) {
+
+                    token = null;
+
+                    sessionStorage.removeItem(
+                        "nira_secret_token"
+                    );
+
+                    normalMode();
+
+                    addMessage(
+                        "Secret mode expired. আবার আনলক করো।",
+                        false
+                    );
+
+                } else {
+
+                    addMessage(result.message, false);
+                }
+
+            } catch {
+
+                addMessage(
+                    "Server connection failed.",
+                    false
+                );
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    if (token) {
+        darkMode();
+    }
+
+    document.addEventListener("keydown", function (e) {
+
+        if (e.key !== "Enter" || e.shiftKey) return;
+
+        const input = getInput();
+
+        if (e.target !== input) return;
+
+        const text = input.value.trim();
+
+        if (
+            text.startsWith("/") ||
+            token
+        ) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            processMessage();
+        }
+
+    }, true);
+
+    document.addEventListener("click", function (e) {
+
+        const button = e.target.closest("button");
+
+        if (!button) return;
+
+        const input = getInput();
+
+        if (!input) return;
+
+        const text = input.value.trim();
+
+        if (text.startsWith("/") || token) {
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            processMessage();
+        }
+
+    }, true);
+
+})();
+
+========== package.json ==========
+{
+  "name": "mafuz-ai",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "openai": "^7.82.1"
+  }
+}
+
